@@ -99,6 +99,10 @@ import type {
   Squad,
   SquadMember,
   SquadMemberStatusListResponse,
+  WorkflowRun,
+  CreateWorkflowRunRequest,
+  ResumeWorkflowRunRequest,
+  ListWorkflowRunsResponse,
 } from "../types";
 import type { OnboardingCompletionPath } from "../onboarding/types";
 import { type Logger, noopLogger } from "../logger";
@@ -1708,5 +1712,31 @@ export class ApiClient {
 
   async listIssuePullRequests(issueId: string): Promise<{ pull_requests: GitHubPullRequest[] }> {
     return this.fetch(`/api/issues/${issueId}/pull-requests`);
+  }
+
+  // Workflow runs — 5-step Requirement-to-Test-Case pipeline
+  async createWorkflowRun(data: CreateWorkflowRunRequest): Promise<WorkflowRun> {
+    return this.fetch("/api/workflows/runs", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async getWorkflowRun(id: string): Promise<WorkflowRun> {
+    return this.fetch(`/api/workflows/runs/${id}`);
+  }
+
+  async listWorkflowRuns(params?: { limit?: number; offset?: number }): Promise<ListWorkflowRunsResponse> {
+    const search = new URLSearchParams();
+    if (params?.limit) search.set("limit", params.limit.toString());
+    if (params?.offset) search.set("offset", params.offset.toString());
+    return this.fetch(`/api/workflows/runs?${search}`);
+  }
+
+  async resumeWorkflowRun(id: string, data: ResumeWorkflowRunRequest): Promise<WorkflowRun> {
+    return this.fetch(`/api/workflows/runs/${id}/resume`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
   }
 }

@@ -76,7 +76,12 @@ export type WSEventType =
   | "github_installation:deleted"
   | "pull_request:linked"
   | "pull_request:updated"
-  | "pull_request:unlinked";
+  | "pull_request:unlinked"
+  | "workflow_run:created"
+  | "workflow_run:step_done"
+  | "workflow_run:blocked"
+  | "workflow_run:completed"
+  | "workflow_run:failed";
 
 export interface WSMessage<T = unknown> {
   type: WSEventType;
@@ -344,4 +349,25 @@ export interface InvitationDeclinedPayload {
 export interface InvitationRevokedPayload {
   invitation_id: string;
   invitee_email: string;
+}
+
+export interface WorkflowRunStepDonePayload {
+  run_id: string;
+  step: number;
+  output: Record<string, unknown>;
+}
+
+export interface WorkflowRunBlockedPayload {
+  run_id: string;
+  step: number;
+  questions_for_user: string[];
+}
+
+export interface WorkflowRunCompletedPayload {
+  run_id: string;
+}
+
+export interface WorkflowRunFailedPayload {
+  run_id: string;
+  reason: string;
 }

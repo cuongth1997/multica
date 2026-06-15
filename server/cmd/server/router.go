@@ -480,6 +480,16 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 				})
 			})
 
+			// Workflow runs (5-agent Requirement-to-Test-Case pipeline)
+			r.Route("/api/workflows/runs", func(r chi.Router) {
+				r.Get("/", h.ListWorkflowRuns)
+				r.Post("/", h.CreateWorkflowRun)
+				r.Route("/{id}", func(r chi.Router) {
+					r.Get("/", h.GetWorkflowRun)
+					r.Post("/resume", h.ResumeWorkflowRun)
+				})
+			})
+
 			// Pins
 			r.Route("/api/pins", func(r chi.Router) {
 				r.Get("/", h.ListPins)

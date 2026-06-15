@@ -87,6 +87,14 @@ export type {
   GitHubConnectResponse,
 } from "./github";
 export type {
+  WorkflowRun,
+  WorkflowRunStatus,
+  WorkflowStepOutput,
+  CreateWorkflowRunRequest,
+  ResumeWorkflowRunRequest,
+  ListWorkflowRunsResponse,
+} from "./workflow";
+export type {
   Autopilot,
   AutopilotStatus,
   AutopilotExecutionMode,

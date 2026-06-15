@@ -1279,6 +1279,16 @@ func (s *TaskService) MaybeRetryFailedTask(ctx context.Context, parent db.AgentT
 
 	child, err := s.Queries.CreateRetryTask(ctx, parent.ID)
 	if err != nil {
+		if isUniqueViolation(err) {
+			// A pending task for this (issue, agent) pair already exists.
+			// The unique constraint prevents two active tasks — the existing
+			// queued task will handle the work; skip this retry silently.
+			slog.Info("task auto-retry skipped: pending task already exists",
+				"parent_task_id", util.UUIDToString(parent.ID),
+				"reason", reason,
+			)
+			return nil, nil
+		}
 		slog.Warn("task auto-retry failed",
 			"parent_task_id", util.UUIDToString(parent.ID),
 			"reason", reason,
@@ -1687,6 +1697,7 @@ func (s *TaskService) broadcastTaskEvent(ctx context.Context, eventType string, 
 		WorkspaceID: workspaceID,
 		ActorType:   "system",
 		ActorID:     "",
+		TaskID:      util.UUIDToString(task.ID),
 		Payload:     payload,
 	})
 }
