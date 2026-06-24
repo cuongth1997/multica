@@ -57,6 +57,7 @@ import { ResolvedThreadBar } from "./resolved-thread-bar";
 import { collectThreadReplies } from "./thread-utils";
 import { AgentLiveCard } from "./agent-live-card";
 import { ExecutionLogSection } from "./execution-log-section";
+import { TestCaseExportMenu } from "../../workflows/components/test-case-export-menu";
 import { PullRequestList } from "./pull-request-list";
 import { useGitHubSettings } from "@multica/core/github";
 import { useQuery } from "@tanstack/react-query";
@@ -65,6 +66,8 @@ import { useWorkspacePaths } from "@multica/core/paths";
 import { useActorName } from "@multica/core/workspace/hooks";
 import { useWorkspaceId } from "@multica/core/hooks";
 import { issueListOptions, issueDetailOptions, childIssuesOptions, issueUsageOptions, issueAttachmentsOptions } from "@multica/core/issues/queries";
+import { workflowRunByIssueOptions } from "@multica/core/workflows/queries";
+import { extractTestCases } from "@multica/core/workflows/export";
 import { projectDetailOptions } from "@multica/core/projects/queries";
 import { ProjectIcon } from "../../projects/components/project-icon";
 import { issueLabelsOptions } from "@multica/core/labels";
@@ -999,6 +1002,14 @@ export function IssueDetail({ issueId, onDelete, onDone, defaultSidebarOpen = tr
   // Token usage
   const { data: usage } = useQuery(issueUsageOptions(id));
 
+  // The workflow run that produced this issue (if any) — drives the
+  // test-case export button in the sidebar. `select` unwraps the
+  // `{ run }` envelope; null when the issue wasn't created by a workflow.
+  const { data: workflowRun = null } = useQuery({
+    ...workflowRunByIssueOptions(wsId, id),
+    select: (data) => data.run,
+  });
+
   // Attachments uploaded against this issue. Drives the description
   // editor's click-time fresh-sign download: NodeViews match
   // `src`/`href` against this list to resolve an attachment id before
@@ -1468,6 +1479,30 @@ export function IssueDetail({ issueId, onDelete, onDone, defaultSidebarOpen = tr
           </PropRow>
         </div>}
       </div>
+
+      {/* Test cases — only rendered when this issue was produced by the
+          workflow pipeline and there's actually something to export. The
+          timeline is already loaded for the comments section below, so we
+          reuse it here instead of re-fetching: some workflow agents post the
+          full test-case JSON as a comment rather than returning it to the
+          orchestrator, and `extractTestCases` knows how to recover that. */}
+      {workflowRun && (() => {
+        const commentContents = timeline
+          .filter((entry) => entry.type === "comment" && !!entry.content)
+          .map((entry) => entry.content!);
+        const hasExportableTestCases = extractTestCases(workflowRun, commentContents).length > 0;
+        if (!hasExportableTestCases) return null;
+        return (
+          <div>
+            <span className="mb-2 block px-2 text-xs font-medium text-foreground">
+              {t(($) => $.detail.section_test_cases)}
+            </span>
+            <div className="pl-2">
+              <TestCaseExportMenu run={workflowRun} commentContents={commentContents} className="-mx-2" />
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Execution log — active runs + collapsed past runs. Self-contained;
           owns its own collapse state and WS subscriptions. Hides itself

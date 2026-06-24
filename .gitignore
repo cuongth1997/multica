@@ -58,6 +58,9 @@ apps/web/test-results/
 # feature tracking
 _features/
 
+# docs (local documentation, not tracked)
+docs/
+
 # runtime
 *.pid
 

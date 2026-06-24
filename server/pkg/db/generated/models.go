@@ -746,3 +746,22 @@ type WorkspaceInvitation struct {
 	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
 	ExpiresAt     pgtype.Timestamptz `json:"expires_at"`
 }
+
+type WorkflowRun struct {
+	ID            pgtype.UUID        `json:"id"`
+	WorkspaceID   pgtype.UUID        `json:"workspace_id"`
+	Requirement   string             `json:"requirement"`
+	CurrentStep   int32              `json:"current_step"`
+	Status        string             `json:"status"`
+	Steps         []byte             `json:"steps"`
+	RetryCount    int32              `json:"retry_count"`
+	MaxRetries    int32              `json:"max_retries"`
+	LastError     pgtype.Text        `json:"last_error"`
+	IssueID       pgtype.UUID        `json:"issue_id"`
+	AgentIDs      []byte             `json:"agent_ids"`
+	PendingTaskID pgtype.UUID        `json:"pending_task_id"`
+	CreatedBy     pgtype.UUID        `json:"created_by"`
+	CreatedByType string             `json:"created_by_type"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
+}

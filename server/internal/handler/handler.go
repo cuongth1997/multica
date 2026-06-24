@@ -99,6 +99,7 @@ type Handler struct {
 	TaskService           *service.TaskService
 	IssueService          *service.IssueService
 	AutopilotService      *service.AutopilotService
+	WorkflowOrchestrator  *service.WorkflowOrchestrator
 	EmailService          *service.EmailService
 	UpdateStore           UpdateStore
 	ModelListStore        ModelListStore
@@ -183,6 +184,24 @@ func New(queries *db.Queries, txStarter txStarter, hub *realtime.Hub, bus *event
 		TaskService:           taskSvc,
 		IssueService:          service.NewIssueService(queries, txStarter, bus, analyticsClient, taskSvc),
 		AutopilotService:      service.NewAutopilotService(queries, txStarter, bus, taskSvc),
+		WorkflowOrchestrator: func() *service.WorkflowOrchestrator {
+			wfOrch := &service.WorkflowOrchestrator{
+				Queries:     queries,
+				TxStarter:   txStarter,
+				TaskService: taskSvc,
+				Bus:         bus,
+			}
+			// Reset any runs left in 'running' from a previous process so they
+			// don't appear stuck in the UI forever.
+			go func() {
+				ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+				defer cancel()
+				if err := wfOrch.RecoverStaleRuns(ctx); err != nil {
+					slog.Warn("workflow startup recovery failed", "error", err)
+				}
+			}()
+			return wfOrch
+		}(),
 		EmailService:          emailService,
 		UpdateStore:           NewInMemoryUpdateStore(),
 		ModelListStore:        NewInMemoryModelListStore(),

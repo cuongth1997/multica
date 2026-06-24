@@ -54,6 +54,10 @@ catalog:
   # Virtualized timeline (issue detail comments)
   react-virtuoso: "^4.14.0"
 
+  # Test-case export (Excel / Word generation, browser-compatible)
+  exceljs: "^4.4.0"
+  docx: "^9.5.1"
+
   # Product analytics
   posthog-js: "^1.176.1"
 

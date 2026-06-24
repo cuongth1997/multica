@@ -23,6 +23,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/multica-ai/multica/server/internal/middleware"
+	"github.com/multica-ai/multica/server/internal/util"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
 	"github.com/multica-ai/multica/server/pkg/protocol"
 )
@@ -296,6 +297,11 @@ func (h *Handler) GitHubSetupCallback(w http.ResponseWriter, r *http.Request) {
 	state := q.Get("state")
 	frontend := strings.TrimSpace(os.Getenv("FRONTEND_ORIGIN"))
 	if frontend == "" {
+		if util.IsProductionEnv() {
+			slog.Error("FRONTEND_ORIGIN is required when APP_ENV=production")
+			http.Error(w, "server misconfigured: FRONTEND_ORIGIN not set", http.StatusInternalServerError)
+			return
+		}
 		frontend = "http://localhost:3000"
 	}
 	settingsURL := strings.TrimRight(frontend, "/") + "/settings?tab=github"

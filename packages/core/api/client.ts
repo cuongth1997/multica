@@ -107,6 +107,12 @@ import type {
   Squad,
   SquadMember,
   SquadMemberStatusListResponse,
+  WorkflowRun,
+  CreateWorkflowRunRequest,
+  ResumeWorkflowRunRequest,
+  ListWorkflowRunsResponse,
+  FindSimilarWorkflowRunResponse,
+  GetWorkflowRunByIssueResponse,
   BillingBalance,
   BillingTransactionsPage,
   BillingBatchesPage,
@@ -2050,6 +2056,41 @@ export class ApiClient {
 
   async listIssuePullRequests(issueId: string): Promise<{ pull_requests: GitHubPullRequest[] }> {
     return this.fetch(`/api/issues/${issueId}/pull-requests`);
+  }
+
+  // Workflow runs — 5-step Requirement-to-Test-Case pipeline
+  async createWorkflowRun(data: CreateWorkflowRunRequest): Promise<WorkflowRun> {
+    return this.fetch("/api/workflows/runs", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async getWorkflowRun(id: string): Promise<WorkflowRun> {
+    return this.fetch(`/api/workflows/runs/${id}`);
+  }
+
+  async listWorkflowRuns(params?: { limit?: number; offset?: number }): Promise<ListWorkflowRunsResponse> {
+    const search = new URLSearchParams();
+    if (params?.limit) search.set("limit", params.limit.toString());
+    if (params?.offset) search.set("offset", params.offset.toString());
+    return this.fetch(`/api/workflows/runs?${search}`);
+  }
+
+  async resumeWorkflowRun(id: string, data: ResumeWorkflowRunRequest): Promise<WorkflowRun> {
+    return this.fetch(`/api/workflows/runs/${id}/resume`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async findSimilarWorkflowRun(requirement: string): Promise<FindSimilarWorkflowRunResponse> {
+    const search = new URLSearchParams({ requirement });
+    return this.fetch(`/api/workflows/runs/similar?${search}`);
+  }
+
+  async getWorkflowRunByIssueId(issueId: string): Promise<GetWorkflowRunByIssueResponse> {
+    return this.fetch(`/api/workflows/runs/by-issue/${issueId}`);
   }
 
   // Lark integration

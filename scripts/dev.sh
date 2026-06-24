@@ -62,6 +62,13 @@ echo "  Backend:  http://localhost:${PORT:-8080}"
 echo "  Frontend: http://localhost:${FRONTEND_PORT:-3000}"
 echo ""
 
+# Free ports before starting — guards against stale processes from a previous session
+pnpm turbo daemon stop 2>/dev/null || true
+pkill -9 -f "next dev" 2>/dev/null || true
+pkill -9 -f "go run ./cmd/server" 2>/dev/null || true
+bash scripts/kill-port.sh "${PORT:-8080}"
+bash scripts/kill-port.sh "${FRONTEND_PORT:-3000}"
+
 trap 'kill 0' EXIT
 (cd server && go run ./cmd/server) &
 pnpm dev:web &

@@ -79,7 +79,12 @@ export type WSEventType =
   | "github_installation:deleted"
   | "pull_request:linked"
   | "pull_request:updated"
-  | "pull_request:unlinked";
+  | "pull_request:unlinked"
+  | "workflow_run:created"
+  | "workflow_run:step_done"
+  | "workflow_run:blocked"
+  | "workflow_run:completed"
+  | "workflow_run:failed";
 
 export interface WSMessage<T = unknown> {
   type: WSEventType;
@@ -376,6 +381,27 @@ export interface InvitationRevokedPayload {
   invitee_email: string;
 }
 
+export interface WorkflowRunStepDonePayload {
+  run_id: string;
+  step: number;
+  output: Record<string, unknown>;
+}
+
+export interface WorkflowRunBlockedPayload {
+  run_id: string;
+  step: number;
+  questions_for_user: string[];
+}
+
+export interface WorkflowRunCompletedPayload {
+  run_id: string;
+}
+
+export interface WorkflowRunFailedPayload {
+  run_id: string;
+  reason: string;
+}
+
 /**
  * Maps every WSEventType to its payload interface. Events whose payload
  * shape isn't formally typed (server emits an object the client doesn't
@@ -462,6 +488,11 @@ export interface WSEventPayloadMap {
   "pull_request:linked": unknown;
   "pull_request:updated": unknown;
   "pull_request:unlinked": unknown;
+  "workflow_run:created": unknown;
+  "workflow_run:step_done": WorkflowRunStepDonePayload;
+  "workflow_run:blocked": WorkflowRunBlockedPayload;
+  "workflow_run:completed": WorkflowRunCompletedPayload;
+  "workflow_run:failed": WorkflowRunFailedPayload;
 }
 
 /**

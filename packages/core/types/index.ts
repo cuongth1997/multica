@@ -94,6 +94,20 @@ export type {
   GitHubConnectResponse,
 } from "./github";
 export type {
+  WorkflowRun,
+  WorkflowRunStatus,
+  WorkflowStepOutput,
+  CreateWorkflowRunRequest,
+  ResumeWorkflowRunRequest,
+  ListWorkflowRunsResponse,
+  SimilarWorkflowRun,
+  FindSimilarWorkflowRunResponse,
+  GetWorkflowRunByIssueResponse,
+  ISTQBTestRef,
+  ISTQBCoverageRow,
+  ISTQBMatrix,
+} from "./workflow";
+export type {
   LarkInstallation,
   ListLarkInstallationsResponse,
   BeginLarkInstallResponse,

@@ -125,6 +125,14 @@ const (
 	EventPullRequestUpdated        = "pull_request:updated"
 	EventPullRequestUnlinked       = "pull_request:unlinked"
 
+	// Workflow run events — emitted by the server-side orchestrator goroutine.
+	// Frontend subscribes by workspace scope and invalidates the workflow run list.
+	EventWorkflowRunCreated   = "workflow_run:created"
+	EventWorkflowRunStepDone  = "workflow_run:step_done"
+	EventWorkflowRunBlocked   = "workflow_run:blocked" // waiting for human clarification
+	EventWorkflowRunCompleted = "workflow_run:completed"
+	EventWorkflowRunFailed    = "workflow_run:failed" // exhausted retries
+
 	// Lark integration events. `created` covers both first-install
 	// (UNIQUE on (workspace_id, agent_id) means at most one row per
 	// agent) and re-install via UpsertLarkInstallation — front-ends
