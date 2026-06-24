@@ -15,6 +15,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/gorilla/websocket"
 	"github.com/multica-ai/multica/server/internal/auth"
+	"github.com/multica-ai/multica/server/internal/util"
 )
 
 // MembershipChecker verifies a user belongs to a workspace.
@@ -54,6 +55,10 @@ func loadAllowedOrigins() []string {
 		raw = strings.TrimSpace(os.Getenv("FRONTEND_ORIGIN"))
 	}
 	if raw == "" {
+		if util.IsProductionEnv() {
+			slog.Error("FRONTEND_ORIGIN/CORS_ALLOWED_ORIGINS/ALLOWED_ORIGINS not set in production — rejecting all cross-origin WebSocket requests until configured")
+			return nil
+		}
 		return []string{
 			"http://localhost:3000",
 			"http://localhost:5173",

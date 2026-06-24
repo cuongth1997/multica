@@ -4,6 +4,7 @@ import (
 	"crypto/tls"
 	"fmt"
 	"html"
+	"log/slog"
 	"mime"
 	"mime/quotedprintable"
 	"net"
@@ -14,6 +15,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/multica-ai/multica/server/internal/util"
 	"github.com/resend/resend-go/v2"
 )
 
@@ -34,12 +36,17 @@ type EmailService struct {
 
 func NewEmailService() *EmailService {
 	apiKey := os.Getenv("RESEND_API_KEY")
+	smtpHost := strings.TrimSpace(os.Getenv("SMTP_HOST"))
+
 	from := strings.TrimSpace(os.Getenv("RESEND_FROM_EMAIL"))
 	if from == "" {
-		from = "noreply@multica.ai"
+		if util.IsProductionEnv() && (apiKey != "" || smtpHost != "") {
+			slog.Error("RESEND_FROM_EMAIL is required when APP_ENV=production and an email backend (RESEND_API_KEY or SMTP_HOST) is configured")
+			os.Exit(1)
+		}
+		from = "noreply@example.com"
 	}
 
-	smtpHost := strings.TrimSpace(os.Getenv("SMTP_HOST"))
 	smtpPort := strings.TrimSpace(os.Getenv("SMTP_PORT"))
 	if smtpPort == "" {
 		smtpPort = "25"
@@ -199,7 +206,10 @@ func (s *EmailService) SendVerificationCode(to, code string) error {
 func (s *EmailService) SendInvitationEmail(to, inviterName, workspaceName, invitationID string) error {
 	appURL := strings.TrimSpace(os.Getenv("FRONTEND_ORIGIN"))
 	if appURL == "" {
-		appURL = "https://app.multica.ai"
+		if util.IsProductionEnv() {
+			return fmt.Errorf("FRONTEND_ORIGIN is required when APP_ENV=production")
+		}
+		appURL = "http://localhost:3000"
 	}
 	inviteURL := fmt.Sprintf("%s/invite/%s", appURL, invitationID)
 

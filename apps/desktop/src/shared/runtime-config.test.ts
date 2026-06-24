@@ -3,6 +3,7 @@ import {
   DEFAULT_RUNTIME_CONFIG,
   deriveWsUrl,
   parseRuntimeConfig,
+  resolveDefaultRuntimeConfig,
   runtimeConfigFromDevEnv,
 } from "./runtime-config";
 
@@ -11,6 +12,21 @@ describe("runtime config", () => {
     expect(DEFAULT_RUNTIME_CONFIG).toEqual({
       schemaVersion: 1,
       apiUrl: "https://api.multica.ai",
+      wsUrl: "wss://api.multica.ai/ws",
+      appUrl: "https://multica.ai",
+    });
+  });
+
+  it("falls back to cloud defaults when no overrides are given", () => {
+    expect(resolveDefaultRuntimeConfig({})).toEqual(DEFAULT_RUNTIME_CONFIG);
+  });
+
+  it("lets forks override cloud defaults piecemeal", () => {
+    expect(
+      resolveDefaultRuntimeConfig({ apiUrl: "https://api.fork.example.com" }),
+    ).toEqual({
+      schemaVersion: 1,
+      apiUrl: "https://api.fork.example.com",
       wsUrl: "wss://api.multica.ai/ws",
       appUrl: "https://multica.ai",
     });

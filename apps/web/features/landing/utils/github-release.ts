@@ -30,7 +30,10 @@ export interface LatestRelease {
   assets: DownloadAssets;
 }
 
+// Overridable so forks of the landing page can point /download at their
+// own release feed instead of multica-ai/multica.
 const GITHUB_RELEASES_URL =
+  process.env.GITHUB_RELEASES_URL ||
   "https://api.github.com/repos/multica-ai/multica/releases?per_page=2";
 
 const REVALIDATE_SECONDS = 300;

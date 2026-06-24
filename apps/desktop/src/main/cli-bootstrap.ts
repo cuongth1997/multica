@@ -14,7 +14,10 @@ import { selectPlatformReleaseAssetName } from "./cli-release-asset";
 // same-repo builds, but it can also repair or bootstrap a managed copy in
 // userData on first launch when the bundled binary is missing or unusable.
 
+// Overridable so forks / self-hosted distributions can point the bundled
+// CLI bootstrapper at their own release feed instead of multica-ai/multica.
 const GITHUB_LATEST_BASE =
+  process.env.MULTICA_CLI_RELEASE_BASE_URL ||
   "https://github.com/multica-ai/multica/releases/latest/download";
 
 function binaryName(): string {

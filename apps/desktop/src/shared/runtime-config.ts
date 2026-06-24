@@ -13,6 +13,7 @@ export type RuntimeConfigResult =
   | { ok: true; config: RuntimeConfig }
   | { ok: false; error: RuntimeConfigError };
 
+// Cloud defaults used when no ~/.multica/desktop.json is present.
 export const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = Object.freeze({
   schemaVersion: 1,
   apiUrl: "https://api.multica.ai",
@@ -31,6 +32,21 @@ export interface RuntimeConfigEnv {
   apiUrl?: string;
   wsUrl?: string;
   appUrl?: string;
+}
+
+// Lets forks / self-hosted distributions bake their own server into
+// DEFAULT_RUNTIME_CONFIG without patching source. This file is reachable
+// from the renderer's TS project (via a type-only import in
+// preload/index.d.ts), which has no Node typings, so it must never read
+// `process.env` directly — callers in Node-only contexts (the main process)
+// read the env vars and pass them in here.
+export function resolveDefaultRuntimeConfig(overrides: RuntimeConfigEnv): RuntimeConfig {
+  return {
+    schemaVersion: 1,
+    apiUrl: overrides.apiUrl || DEFAULT_RUNTIME_CONFIG.apiUrl,
+    wsUrl: overrides.wsUrl || DEFAULT_RUNTIME_CONFIG.wsUrl,
+    appUrl: overrides.appUrl || DEFAULT_RUNTIME_CONFIG.appUrl,
+  };
 }
 
 export function runtimeConfigFromDevEnv(env: RuntimeConfigEnv): RuntimeConfig {

@@ -2,8 +2,8 @@ import { app } from "electron";
 import { readFile } from "fs/promises";
 import { join } from "path";
 import {
-  DEFAULT_RUNTIME_CONFIG,
   parseRuntimeConfig,
+  resolveDefaultRuntimeConfig,
   runtimeConfigFromDevEnv,
   type RuntimeConfig,
   type RuntimeConfigEnv,
@@ -29,7 +29,14 @@ export async function loadRuntimeConfig(options: {
     return { ok: true, config: parseRuntimeConfig(raw) };
   } catch (err) {
     if (isMissingFileError(err)) {
-      return { ok: true, config: { ...DEFAULT_RUNTIME_CONFIG } };
+      return {
+        ok: true,
+        config: resolveDefaultRuntimeConfig({
+          apiUrl: process.env.MULTICA_DEFAULT_API_URL,
+          wsUrl: process.env.MULTICA_DEFAULT_WS_URL,
+          appUrl: process.env.MULTICA_DEFAULT_APP_URL,
+        }),
+      };
     }
     return {
       ok: false,

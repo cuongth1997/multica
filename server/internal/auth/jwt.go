@@ -5,27 +5,46 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"log/slog"
 	"os"
 	"sync"
-)
 
-const defaultJWTSecret = "multica-dev-secret-change-in-production"
+	"github.com/multica-ai/multica/server/internal/util"
+)
 
 var (
 	jwtSecret     []byte
 	jwtSecretOnce sync.Once
 )
 
+// JWTSecret returns the signing key for JWTs, resolving it on first use.
+// In production a JWT_SECRET env var is mandatory — the process exits
+// rather than ever signing tokens with a guessable default. Outside
+// production, a per-process random secret is generated so a known string
+// is never committed to source; sessions are invalidated on restart.
 func JWTSecret() []byte {
 	jwtSecretOnce.Do(func() {
 		secret := os.Getenv("JWT_SECRET")
 		if secret == "" {
-			secret = defaultJWTSecret
+			if util.IsProductionEnv() {
+				slog.Error("JWT_SECRET is required when APP_ENV=production")
+				os.Exit(1)
+			}
+			secret = generateEphemeralSecret()
+			slog.Warn("JWT_SECRET not set — using a random per-process secret for local development; sessions will be invalidated on restart")
 		}
 		jwtSecret = []byte(secret)
 	})
 
 	return jwtSecret
+}
+
+func generateEphemeralSecret() string {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		panic(fmt.Sprintf("generate ephemeral JWT secret: %v", err))
+	}
+	return hex.EncodeToString(b)
 }
 
 // GeneratePATToken creates a new personal access token: "mul_" + 40 random hex chars.
