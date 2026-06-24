@@ -129,6 +129,7 @@
     "section_parent_issue": "Parent issue",
     "section_pull_requests": "Pull requests",
     "section_details": "Details",
+    "section_test_cases": "Test cases",
     "section_token_usage": "Token usage",
     "pull_requests_loading": "Loading…",
     "pull_requests_empty": "No linked pull requests yet. Reference this issue's identifier in a PR's branch name, title, or body to auto-link it.",

@@ -38,3 +38,43 @@ export interface ResumeWorkflowRunRequest {
 export interface ListWorkflowRunsResponse {
   runs: WorkflowRun[];
 }
+
+export interface SimilarWorkflowRun {
+  id: string;
+  requirement: string;
+  issue_id: string;
+  created_at: string;
+  score: number;
+}
+
+export interface FindSimilarWorkflowRunResponse {
+  run: SimilarWorkflowRun | null;
+}
+
+export interface GetWorkflowRunByIssueResponse {
+  run: WorkflowRun | null;
+}
+
+export interface ISTQBTestRef {
+  id: string;
+  title: string;
+  category: string;
+  preconditions: string[];
+  steps: string[];
+  expected_result: string;
+}
+
+export interface ISTQBCoverageRow {
+  feature_id: string;
+  feature_name: string;
+  positive_cases: ISTQBTestRef[];
+  negative_cases: ISTQBTestRef[];
+  boundary_cases: ISTQBTestRef[];
+  validation_cases: ISTQBTestRef[];
+}
+
+export interface ISTQBMatrix {
+  matrix: ISTQBCoverageRow[];
+  istqb_compliance_rate: string;
+  critical_missing_alert: string | null;
+}

@@ -103,6 +103,8 @@ import type {
   CreateWorkflowRunRequest,
   ResumeWorkflowRunRequest,
   ListWorkflowRunsResponse,
+  FindSimilarWorkflowRunResponse,
+  GetWorkflowRunByIssueResponse,
 } from "../types";
 import type { OnboardingCompletionPath } from "../onboarding/types";
 import { type Logger, noopLogger } from "../logger";
@@ -1738,5 +1740,14 @@ export class ApiClient {
       method: "POST",
       body: JSON.stringify(data),
     });
+  }
+
+  async findSimilarWorkflowRun(requirement: string): Promise<FindSimilarWorkflowRunResponse> {
+    const search = new URLSearchParams({ requirement });
+    return this.fetch(`/api/workflows/runs/similar?${search}`);
+  }
+
+  async getWorkflowRunByIssueId(issueId: string): Promise<GetWorkflowRunByIssueResponse> {
+    return this.fetch(`/api/workflows/runs/by-issue/${issueId}`);
   }
 }

@@ -484,6 +484,8 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 			r.Route("/api/workflows/runs", func(r chi.Router) {
 				r.Get("/", h.ListWorkflowRuns)
 				r.Post("/", h.CreateWorkflowRun)
+				r.Get("/similar", h.FindSimilarWorkflowRun)
+				r.Get("/by-issue/{issueId}", h.GetWorkflowRunByIssueID)
 				r.Route("/{id}", func(r chi.Router) {
 					r.Get("/", h.GetWorkflowRun)
 					r.Post("/resume", h.ResumeWorkflowRun)

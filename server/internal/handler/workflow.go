@@ -173,6 +173,40 @@ func (h *Handler) GetWorkflowRun(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, workflowRunToResponse(run))
 }
 
+// GetWorkflowRunByIssueID handles GET /api/workflows/runs/by-issue/{issueId}.
+// Lets the Issue Detail page find the run linked to the issue it's viewing
+// (e.g. to offer the same test-case export available on the Workflows page)
+// without already knowing the run id. No match is not an error — same
+// {"run": null} shape as FindSimilarWorkflowRun.
+func (h *Handler) GetWorkflowRunByIssueID(w http.ResponseWriter, r *http.Request) {
+	issueID := chi.URLParam(r, "issueId")
+	workspaceID := h.resolveWorkspaceID(r)
+
+	if _, ok := h.workspaceMember(w, r, workspaceID); !ok {
+		return
+	}
+
+	issueUUID, ok := parseUUIDOrBadRequest(w, issueID, "issue id")
+	if !ok {
+		return
+	}
+	wsUUID, ok := parseUUIDOrBadRequest(w, workspaceID, "workspace_id")
+	if !ok {
+		return
+	}
+
+	run, err := h.Queries.GetWorkflowRunByIssueID(r.Context(), db.GetWorkflowRunByIssueIDParams{
+		IssueID:     issueUUID,
+		WorkspaceID: wsUUID,
+	})
+	if err != nil {
+		writeJSON(w, http.StatusOK, map[string]any{"run": nil})
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{"run": workflowRunToResponse(run)})
+}
+
 // ListWorkflowRuns handles GET /api/workflows/runs.
 func (h *Handler) ListWorkflowRuns(w http.ResponseWriter, r *http.Request) {
 	workspaceID := h.resolveWorkspaceID(r)
@@ -214,6 +248,52 @@ func (h *Handler) ListWorkflowRuns(w http.ResponseWriter, r *http.Request) {
 		resp[i] = workflowRunToResponse(run)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"runs": resp})
+}
+
+// similarWorkflowRunResponse is the JSON shape for a similarity-search hit.
+type similarWorkflowRunResponse struct {
+	ID          string  `json:"id"`
+	Requirement string  `json:"requirement"`
+	IssueID     string  `json:"issue_id"`
+	CreatedAt   string  `json:"created_at"`
+	Score       float64 `json:"score"`
+}
+
+// FindSimilarWorkflowRun handles GET /api/workflows/runs/similar?requirement=<text>.
+// Returns the single most-similar completed run (status=done, issue_id set) or
+// {"run": null} when no run exceeds the 0.3 trigram-similarity threshold.
+func (h *Handler) FindSimilarWorkflowRun(w http.ResponseWriter, r *http.Request) {
+	workspaceID := h.resolveWorkspaceID(r)
+	if _, ok := h.workspaceMember(w, r, workspaceID); !ok {
+		return
+	}
+	wsUUID, ok := parseUUIDOrBadRequest(w, workspaceID, "workspace_id")
+	if !ok {
+		return
+	}
+	requirement := strings.TrimSpace(r.URL.Query().Get("requirement"))
+	if requirement == "" {
+		writeError(w, http.StatusBadRequest, "requirement is required")
+		return
+	}
+
+	row, err := h.Queries.FindSimilarWorkflowRun(r.Context(), db.FindSimilarWorkflowRunParams{
+		WorkspaceID: wsUUID,
+		Requirement: requirement,
+	})
+	if err != nil {
+		// pgx.ErrNoRows — no match above threshold
+		writeJSON(w, http.StatusOK, map[string]any{"run": nil})
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{"run": similarWorkflowRunResponse{
+		ID:          uuidToString(row.ID),
+		Requirement: row.Requirement,
+		IssueID:     uuidToString(row.IssueID),
+		CreatedAt:   timestampToString(row.CreatedAt),
+		Score:       row.Score,
+	}})
 }
 
 // ResumeWorkflowRunRequest is the body for POST /api/workflows/runs/{id}/resume.

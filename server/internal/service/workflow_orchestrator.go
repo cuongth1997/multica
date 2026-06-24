@@ -30,6 +30,12 @@ func isUniqueViolation(err error) bool {
 // the initial Create call.
 type StepAgentIDs [5]string
 
+// maxConcurrentAdvance caps how many goroutines may run advanceRun at the same
+// time. Each advanceRun does 8-9 sequential DB round-trips, so 5 concurrent
+// callers need at most 5 DB connections — well within the pool's 25-connection
+// budget and leaves ample headroom for HTTP handlers.
+const maxConcurrentAdvance = 5
+
 // WorkflowOrchestrator runs a 5-step Requirement-to-Test-Case pipeline entirely
 // event-driven: each step enqueues one agent task and exits; the Bus subscriber
 // fires advanceRun when the task reaches a terminal state. There are no
@@ -44,6 +50,11 @@ type WorkflowOrchestrator struct {
 	// subscribeOnce ensures the Bus subscribers are registered exactly once
 	// regardless of how many Run/Resume/RecoverStaleRuns calls happen concurrently.
 	subscribeOnce sync.Once
+
+	// advanceSem is a counting semaphore (buffered channel) that limits the
+	// number of goroutines executing advanceRun concurrently. Initialized once
+	// inside subscribeOnce so it is always ready before the first Bus event fires.
+	advanceSem chan struct{}
 }
 
 // WorkflowStepOutput is the structured envelope every pipeline agent MUST
@@ -65,6 +76,8 @@ var jsonBlockRe = regexp.MustCompile("(?s)```(?:json)?\\s*(\\{.*?\\})\\s*```")
 // Must be called before any Run/Resume/RecoverStaleRuns.
 func (o *WorkflowOrchestrator) subscribe() {
 	o.subscribeOnce.Do(func() {
+		o.advanceSem = make(chan struct{}, maxConcurrentAdvance)
+
 		handle := func(e events.Event) {
 			if e.TaskID == "" {
 				return
@@ -172,6 +185,11 @@ func (o *WorkflowOrchestrator) resumeRun(ctx context.Context, runID, clarificati
 // others get pgx.ErrNoRows and exit silently (handles duplicate Bus events and
 // reconnect replays).
 func (o *WorkflowOrchestrator) onTaskTerminated(taskIDStr string) {
+	// Backpressure: block until a semaphore slot is available.
+	// This caps concurrent DB usage from the workflow engine without dropping work.
+	o.advanceSem <- struct{}{}
+	defer func() { <-o.advanceSem }()
+
 	ctx := context.Background()
 
 	taskID, err := util.ParseUUID(taskIDStr)
@@ -285,7 +303,19 @@ func (o *WorkflowOrchestrator) advanceRun(ctx context.Context, run db.WorkflowRu
 
 	nextStep := step + 1
 	if nextStep > 5 {
-		_, _ = o.setStatus(ctx, run, "done", "")
+		// Save step 5 output to the steps column before marking the run done.
+		// setStatus only updates status/last_error/pending_task_id — it would
+		// silently discard the final step's structured data otherwise.
+		_, _ = o.Queries.UpdateWorkflowRunProgress(ctx, db.UpdateWorkflowRunProgressParams{
+			ID:            run.ID,
+			Status:        "done",
+			CurrentStep:   int32(step),
+			Steps:         stepsJSON,
+			RetryCount:    0,
+			LastError:     pgtype.Text{},
+			IssueID:       run.IssueID,
+			PendingTaskID: pgtype.UUID{},
+		})
 		o.Bus.Publish(events.Event{
 			Type:        protocol.EventWorkflowRunCompleted,
 			WorkspaceID: wsID,
@@ -583,9 +613,13 @@ func (o *WorkflowOrchestrator) RecoverStaleRuns(ctx context.Context) error {
 
 		switch task.Status {
 		case "completed", "failed", "cancelled":
-			// Missed event — advance now.
+			// Missed event — advance now, respecting the same semaphore as the
+			// live path so recovery bursts don't starve the DB pool either.
 			taskID := run.PendingTaskID
 			go func() {
+				o.advanceSem <- struct{}{}
+				defer func() { <-o.advanceSem }()
+
 				bgCtx := context.Background()
 				claimed, err := o.Queries.ClaimWorkflowRunForTask(bgCtx, taskID)
 				if err != nil {

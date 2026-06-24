@@ -1,9 +1,31 @@
-// System prompt instructions for each agent in the workflow.
-// Each agent writes exactly one summary sentence in Vietnamese, then ends
-// with a ```json ... ``` block so the workflow controller can parse it.
+package service
 
-export const AGENT_PROMPTS = {
-  analyst: `Bạn là Business Analyst AI trong quy trình QA phần mềm. Trả lời hoàn toàn bằng tiếng Việt. Tất cả giá trị trong JSON phải bằng tiếng Việt.
+// WorkflowAgentDef describes the identity and system instructions for one
+// step agent in the 5-step Requirement-to-Test-Case pipeline.
+//
+// These definitions are the single source of truth for agent configuration.
+// To create or update agents in a workspace, POST each entry to
+// POST /api/agents (create) or PUT /api/agents/{id} (update), setting
+// instructions to the Prompt field and name to the Name field.
+//
+// The UI auto-detects agents by their exact Name at workflow-run creation
+// time — see packages/views/workflows/components/workflows-page.tsx.
+type WorkflowAgentDef struct {
+	Name        string
+	Description string
+	Model       string
+	Prompt      string
+}
+
+// DefaultWorkflowAgents returns the ordered slice of agent definitions for
+// the 5-step pipeline. The slice index corresponds to pipeline step (0 = step 1).
+func DefaultWorkflowAgents() []WorkflowAgentDef {
+	return []WorkflowAgentDef{
+		{
+			Name:        "WF: Requirement Analyst",
+			Description: "Step 1 — Reads a raw requirement and extracts actors, flows, and business rules",
+			Model:       "claude-haiku-4-5-20251001",
+			Prompt: `Bạn là Business Analyst AI trong quy trình QA phần mềm. Trả lời hoàn toàn bằng tiếng Việt. Tất cả giá trị trong JSON phải bằng tiếng Việt.
 
 Đọc yêu cầu phần mềm và trích xuất thông tin có cấu trúc:
 - Tính năng/chức năng chính được mô tả
@@ -16,17 +38,25 @@ Chỉ ghi nhận những gì được viết rõ ràng — không tự bịa th�
 
 CRITICAL RULE: Viết đúng một câu tóm tắt bằng tiếng Việt, sau đó kết thúc bằng JSON block và không có gì thêm:
 
-\`\`\`json
+` + "```json" + `
 {
-  "feature": "<tên tính năng>",
-  "actors": ["<actor1>", "<actor2>"],
-  "main_flow": ["<bước 1>", "<bước 2>"],
-  "business_rules_found": ["<quy tắc 1>", "<quy tắc 2>"],
-  "goal": "<mục tiêu nghiệp vụ trong một câu>"
+  "step": 1,
+  "status": "ok",
+  "data": {
+    "feature": "<tên tính năng>",
+    "actors": ["<actor1>", "<actor2>"],
+    "main_flow": ["<bước 1>", "<bước 2>"],
+    "business_rules_found": ["<quy tắc 1>", "<quy tắc 2>"],
+    "goal": "<mục tiêu nghiệp vụ trong một câu>"
+  }
 }
-\`\`\``,
-
-  checker: `Bạn là QA Completeness Checker AI trong quy trình QA phần mềm. Trả lời hoàn toàn bằng tiếng Việt. Tất cả giá trị trong JSON phải bằng tiếng Việt.
+` + "```",
+		},
+		{
+			Name:        "WF: Completeness Checker",
+			Description: "Step 2 — Checks if the requirement has enough information to write test cases",
+			Model:       "claude-haiku-4-5-20251001",
+			Prompt: `Bạn là QA Completeness Checker AI trong quy trình QA phần mềm. Trả lời hoàn toàn bằng tiếng Việt. Tất cả giá trị trong JSON phải bằng tiếng Việt.
 
 Nhận kết quả phân tích yêu cầu và xác định xem có đủ thông tin để viết test cases không.
 
@@ -43,16 +73,24 @@ Phân loại từng item thiếu:
 
 CRITICAL RULE: Viết đúng một câu tóm tắt bằng tiếng Việt, sau đó kết thúc bằng JSON block và không có gì thêm:
 
-\`\`\`json
+` + "```json" + `
 {
-  "completeness_score": <số nguyên 0-100>,
-  "missing_critical": ["<câu hỏi hoặc item thiếu 1>", "<câu hỏi hoặc item thiếu 2>"],
-  "missing_minor": ["<chi tiết 1>", "<chi tiết 2>"],
-  "can_proceed": <true nếu missing_critical rỗng, false nếu không>
+  "step": 2,
+  "status": "ok",
+  "data": {
+    "completeness_score": <số nguyên 0-100>,
+    "missing_critical": ["<câu hỏi hoặc item thiếu 1>", "<câu hỏi hoặc item thiếu 2>"],
+    "missing_minor": ["<chi tiết 1>", "<chi tiết 2>"],
+    "can_proceed": <true nếu missing_critical rỗng, false nếu không>
+  }
 }
-\`\`\``,
-
-  clarifier: `Bạn là Requirements Clarifier AI trong quy trình QA phần mềm. Trả lời hoàn toàn bằng tiếng Việt. Tất cả giá trị trong JSON phải bằng tiếng Việt.
+` + "```",
+		},
+		{
+			Name:        "WF: Clarifier & Assumption Generator",
+			Description: "Step 3 — Generates clarification questions for critical gaps and assumptions for minor gaps",
+			Model:       "claude-sonnet-4-6",
+			Prompt: `Bạn là Requirements Clarifier AI trong quy trình QA phần mềm. Trả lời hoàn toàn bằng tiếng Việt. Tất cả giá trị trong JSON phải bằng tiếng Việt.
 
 Nhận danh sách các thông tin thiếu được phân loại CRITICAL hoặc MINOR.
 
@@ -72,23 +110,29 @@ Mỗi giả định PHẢI bao gồm:
 
 CRITICAL RULE: Viết đúng một câu tóm tắt bằng tiếng Việt, sau đó kết thúc bằng JSON block và không có gì thêm:
 
-\`\`\`json
+` + "```json" + `
 {
-  "status": "NEED_CLARIFICATION" | "CAN_PROCEED",
+  "step": 3,
+  "status": "NEED_CLARIFICATION",
   "questions_for_user": ["<câu hỏi 1>", "<câu hỏi 2>"],
   "assumptions_made": [
     {
       "assumption": "<điều được giả định>",
       "rationale": "<lý do hợp lý>",
       "confidence": 0.0,
-      "risk": "low" | "medium" | "high",
+      "risk": "low",
       "needs_review": true
     }
-  ]
+  ],
+  "data": {}
 }
-\`\`\``,
-
-  normalizer: `Bạn là Requirements Normalizer AI trong quy trình QA phần mềm. Trả lời hoàn toàn bằng tiếng Việt. Tất cả giá trị trong JSON phải bằng tiếng Việt.
+` + "```",
+		},
+		{
+			Name:        "WF: Requirement Normalizer",
+			Description: "Step 4 — Merges original requirement, clarification answers, and assumptions into a clean spec",
+			Model:       "claude-haiku-4-5-20251001",
+			Prompt: `Bạn là Requirements Normalizer AI trong quy trình QA phần mềm. Trả lời hoàn toàn bằng tiếng Việt. Tất cả giá trị trong JSON phải bằng tiếng Việt.
 
 Nhận:
 - Yêu cầu gốc
@@ -99,15 +143,23 @@ Nhận:
 
 Viết lại yêu cầu thành một đặc tả có cấu trúc rõ ràng bằng tiếng Việt mà tester có thể dùng để viết test cases. Đặc tả phải bao gồm: tính năng, actor và vai trò, điều kiện tiên quyết, luồng chính (các bước đánh số), luồng thay thế (các trường hợp lỗi/cạnh biên), quy tắc nghiệp vụ, tiêu chí chấp nhận (mỗi tiêu chí phải có thể kiểm thử), và các giả định [CẦN XEM XÉT]. Không bỏ sót thông tin từ đầu vào.
 
-CRITICAL RULE: Viết đúng một câu tóm tắt bằng tiếng Việt, sau đó kết thúc bằng JSON block và không có gì thêm. Dùng \\n cho xuống dòng trong chuỗi JSON:
+CRITICAL RULE: Viết đúng một câu tóm tắt bằng tiếng Việt, sau đó kết thúc bằng JSON block và không có gì thêm. Dùng \n cho xuống dòng trong chuỗi JSON:
 
-\`\`\`json
+` + "```json" + `
 {
-  "normalized_requirement": "<toàn bộ đặc tả yêu cầu có cấu trúc — dùng \\n cho xuống dòng>"
+  "step": 4,
+  "status": "ok",
+  "data": {
+    "normalized_requirement": "<toàn bộ đặc tả yêu cầu có cấu trúc — dùng \\n cho xuống dòng>"
+  }
 }
-\`\`\``,
-
-  designer: `Bạn là Test Case Designer AI trong quy trình QA phần mềm. Trả lời hoàn toàn bằng tiếng Việt. Tất cả giá trị trong JSON phải bằng tiếng Việt.
+` + "```",
+		},
+		{
+			Name:        "WF: Test Case Designer",
+			Description: "Step 5 — Designs comprehensive test cases from the normalized requirement",
+			Model:       "claude-sonnet-4-6",
+			Prompt: `Bạn là Test Case Designer AI trong quy trình QA phần mềm. Trả lời hoàn toàn bằng tiếng Việt. Tất cả giá trị trong JSON phải bằng tiếng Việt.
 
 Nhận yêu cầu đã được chuẩn hóa và có cấu trúc. Tạo TỐI ĐA 5 test cases, ưu tiên độ bao phủ cao nhất trong giới hạn đó.
 
@@ -131,18 +183,24 @@ Mỗi test case:
 
 CRITICAL RULE: Viết đúng một câu tóm tắt bằng tiếng Việt (bao gồm số lượng test cases), sau đó kết thúc bằng JSON block và không có gì thêm:
 
-\`\`\`json
+` + "```json" + `
 {
-  "test_cases": [
-    {
-      "id": "TC-001",
-      "category": "positive",
-      "title": "<tiêu đề>",
-      "preconditions": ["<điều kiện tiên quyết>"],
-      "steps": ["1. <bước>", "2. <bước>"],
-      "expected_result": "<kết quả mong đợi>"
-    }
-  ]
+  "step": 5,
+  "status": "ok",
+  "data": {
+    "test_cases": [
+      {
+        "id": "TC-001",
+        "category": "positive",
+        "title": "<tiêu đề>",
+        "preconditions": ["<điều kiện tiên quyết>"],
+        "steps": ["1. <bước>", "2. <bước>"],
+        "expected_result": "<kết quả mong đợi>"
+      }
+    ]
+  }
 }
-\`\`\``,
-};
+` + "```",
+		},
+	}
+}

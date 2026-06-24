@@ -93,6 +93,12 @@ export type {
   CreateWorkflowRunRequest,
   ResumeWorkflowRunRequest,
   ListWorkflowRunsResponse,
+  SimilarWorkflowRun,
+  FindSimilarWorkflowRunResponse,
+  GetWorkflowRunByIssueResponse,
+  ISTQBTestRef,
+  ISTQBCoverageRow,
+  ISTQBMatrix,
 } from "./workflow";
 export type {
   Autopilot,

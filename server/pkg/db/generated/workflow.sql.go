@@ -96,6 +96,23 @@ func (q *Queries) GetWorkflowRunInWorkspace(ctx context.Context, arg GetWorkflow
 	return scanWorkflowRun(row)
 }
 
+const getWorkflowRunByIssueID = `-- name: GetWorkflowRunByIssueID :one
+SELECT id, workspace_id, requirement, current_step, status, steps, retry_count, max_retries, last_error, issue_id, agent_ids, pending_task_id, created_by, created_by_type, created_at, updated_at FROM workflow_run
+WHERE issue_id = $1 AND workspace_id = $2
+ORDER BY created_at DESC
+LIMIT 1
+`
+
+type GetWorkflowRunByIssueIDParams struct {
+	IssueID     pgtype.UUID `json:"issue_id"`
+	WorkspaceID pgtype.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) GetWorkflowRunByIssueID(ctx context.Context, arg GetWorkflowRunByIssueIDParams) (WorkflowRun, error) {
+	row := q.db.QueryRow(ctx, getWorkflowRunByIssueID, arg.IssueID, arg.WorkspaceID)
+	return scanWorkflowRun(row)
+}
+
 const listWorkflowRuns = `-- name: ListWorkflowRuns :many
 SELECT id, workspace_id, requirement, current_step, status, steps, retry_count, max_retries, last_error, issue_id, agent_ids, pending_task_id, created_by, created_by_type, created_at, updated_at FROM workflow_run
 WHERE workspace_id = $1
@@ -224,4 +241,42 @@ func (q *Queries) UpdateWorkflowRunStatus(ctx context.Context, arg UpdateWorkflo
 		arg.LastError,
 	)
 	return scanWorkflowRun(row)
+}
+
+const findSimilarWorkflowRun = `-- name: FindSimilarWorkflowRun :one
+SELECT id, requirement, issue_id, created_at,
+       similarity(requirement, $2) AS score
+FROM workflow_run
+WHERE workspace_id = $1
+  AND status = 'done'
+  AND issue_id IS NOT NULL
+  AND similarity(requirement, $2) > 0.3
+ORDER BY similarity(requirement, $2) DESC
+LIMIT 1
+`
+
+type FindSimilarWorkflowRunParams struct {
+	WorkspaceID pgtype.UUID `json:"workspace_id"`
+	Requirement string      `json:"requirement"`
+}
+
+type FindSimilarWorkflowRunRow struct {
+	ID          pgtype.UUID        `json:"id"`
+	Requirement string             `json:"requirement"`
+	IssueID     pgtype.UUID        `json:"issue_id"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	Score       float64            `json:"score"`
+}
+
+func (q *Queries) FindSimilarWorkflowRun(ctx context.Context, arg FindSimilarWorkflowRunParams) (FindSimilarWorkflowRunRow, error) {
+	row := q.db.QueryRow(ctx, findSimilarWorkflowRun, arg.WorkspaceID, arg.Requirement)
+	var i FindSimilarWorkflowRunRow
+	err := row.Scan(
+		&i.ID,
+		&i.Requirement,
+		&i.IssueID,
+		&i.CreatedAt,
+		&i.Score,
+	)
+	return i, err
 }
