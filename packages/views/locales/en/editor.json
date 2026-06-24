@@ -4,6 +4,7 @@
     "italic": "Italic",
     "strikethrough": "Strikethrough",
     "code": "Code",
+    "highlight": "Highlight",
     "link": "Link",
     "list": "List",
     "quote": "Quote",
@@ -41,7 +42,8 @@
     "preview_too_large": "File is too large to preview. Please download.",
     "preview_unsupported": "This file type can't be previewed.",
     "close": "Close",
-    "open_in_new_tab": "Open in new tab"
+    "open_in_new_tab": "Open in new tab",
+    "remove": "Remove attachment"
   },
   "link_hover": {
     "copy_link": "Copy link",
@@ -56,10 +58,15 @@
     "searching": "Searching...",
     "no_results": "No results"
   },
+  "slash_command": {
+    "no_skills_configured": "No skills configured",
+    "no_results": "No matching skills"
+  },
   "code_block": {
     "copy_code": "Copy code",
     "show_preview": "Show preview",
-    "show_source": "Show source"
+    "show_source": "Show source",
+    "fullscreen": "Fullscreen"
   },
   "file_card": {
     "uploading": "Uploading {{filename}}"

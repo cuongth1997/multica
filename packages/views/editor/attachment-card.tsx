@@ -3,20 +3,13 @@
 /**
  * AttachmentCard — shared file-card row UI (icon + filename + Eye + Download).
  *
+ * Subcomponent of the unified `<Attachment>` dispatcher (see attachment.tsx).
  * Rendered for every attachment kind that does not have a richer inline
- * renderer. Three call sites reach it indirectly through AttachmentBlock,
- * which picks the right component per kind:
- *
- *   1. `extensions/file-card.tsx`        — Tiptap NodeView for `!file[name](url)`.
- *   2. `readonly-content.tsx`            — readonly `<div data-type="fileCard">`.
- *   3. `comment-card.tsx` AttachmentList — standalone attachments not inlined.
- *
- * Kind-aware routing (e.g. HTML → inline iframe preview) lives in
- * AttachmentBlock — keep that decision out of this file so this stays a
- * single-purpose row UI.
+ * renderer (image / html). Kind-aware routing lives in `<Attachment>` — keep
+ * that decision out of this file so this stays a single-purpose row UI.
  */
 
-import { Download, Eye, FileText, Loader2 } from "lucide-react";
+import { Download, Eye, FileText, Loader2, Trash2 } from "lucide-react";
 import { useT } from "../i18n";
 import { getPreviewKind } from "./utils/preview";
 
@@ -25,8 +18,10 @@ interface AttachmentCardChromeProps {
   uploading?: boolean;
   canPreview: boolean;
   canDownload: boolean;
+  canDelete?: boolean;
   onPreview: () => void;
   onDownload: () => void;
+  onDelete?: () => void;
 }
 
 function AttachmentCardChrome({
@@ -34,8 +29,10 @@ function AttachmentCardChrome({
   uploading,
   canPreview,
   canDownload,
+  canDelete,
   onPreview,
   onDownload,
+  onDelete,
 }: AttachmentCardChromeProps) {
   const { t } = useT("editor");
   return (
@@ -85,6 +82,21 @@ function AttachmentCardChrome({
           <Download className="size-3.5" />
         </button>
       )}
+      {!uploading && canDelete && onDelete && (
+        <button
+          type="button"
+          className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+          title={t(($) => $.attachment.remove)}
+          aria-label={t(($) => $.attachment.remove)}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            onDelete();
+          }}
+        >
+          <Trash2 className="size-3.5" />
+        </button>
+      )}
     </div>
   );
 }
@@ -108,6 +120,8 @@ export interface AttachmentCardProps {
   onPreview: () => void;
   /** Pressed when the Download button is clicked. */
   onDownload: () => void;
+  /** Optional remove button, used by editable comment/file-card surfaces. */
+  onDelete?: () => void;
 }
 
 export function AttachmentCard({
@@ -118,6 +132,7 @@ export function AttachmentCard({
   uploading,
   onPreview,
   onDownload,
+  onDelete,
 }: AttachmentCardProps) {
   const kind = filename ? getPreviewKind(contentType, filename) : null;
   // Media kinds (pdf/video/audio) are previewable from a URL alone — the
@@ -137,8 +152,10 @@ export function AttachmentCard({
         uploading={uploading}
         canPreview={canPreview}
         canDownload={!!href}
+        canDelete={!!onDelete}
         onPreview={onPreview}
         onDownload={onDownload}
+        onDelete={onDelete}
       />
     </div>
   );
