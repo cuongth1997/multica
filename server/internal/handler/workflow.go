@@ -23,6 +23,7 @@ type workflowRunResponse struct {
 	CurrentStep int32           `json:"current_step"`
 	Status      string          `json:"status"`
 	Steps       json.RawMessage `json:"steps"`
+	AgentIDs    json.RawMessage `json:"agent_ids"`
 	RetryCount  int32           `json:"retry_count"`
 	MaxRetries  int32           `json:"max_retries"`
 	LastError   *string         `json:"last_error,omitempty"`
@@ -40,6 +41,7 @@ func workflowRunToResponse(r db.WorkflowRun) workflowRunResponse {
 		CurrentStep: r.CurrentStep,
 		Status:      r.Status,
 		Steps:       json.RawMessage(r.Steps),
+		AgentIDs:    json.RawMessage(r.AgentIDs),
 		RetryCount:  r.RetryCount,
 		MaxRetries:  r.MaxRetries,
 		CreatedBy:   uuidToString(r.CreatedBy),
@@ -55,6 +57,9 @@ func workflowRunToResponse(r db.WorkflowRun) workflowRunResponse {
 	}
 	if resp.Steps == nil {
 		resp.Steps = json.RawMessage("[]")
+	}
+	if resp.AgentIDs == nil {
+		resp.AgentIDs = json.RawMessage("[]")
 	}
 	return resp
 }

@@ -174,14 +174,59 @@ See the [CLI and Daemon Guide](CLI_AND_DAEMON.md) for the full command reference
 
 ## Development
 
-For contributors working on the Multica codebase, see the [Contributing Guide](CONTRIBUTING.md).
+For contributors working on the Multica codebase, see the [Contributing Guide](CONTRIBUTING.md) for the full workflow (worktrees, testing, troubleshooting). The steps below are the minimum needed to get a working local environment from a fresh clone.
 
-**Prerequisites:** [Node.js](https://nodejs.org/) v20+, [pnpm](https://pnpm.io/) v10.28+, [Go](https://go.dev/) v1.26+, [Docker](https://www.docker.com/)
+### Prerequisites
+
+Install these before running anything:
+
+- [Node.js](https://nodejs.org/) v20+
+- [pnpm](https://pnpm.io/) v10.28+ (`corepack enable` will pick up the pinned version automatically)
+- [Go](https://go.dev/) v1.26+
+- [Docker](https://www.docker.com/) — must be running before you start setup (Postgres runs in a container)
+
+### First-time setup
 
 ```bash
+git clone https://github.com/multica-ai/multica.git
+cd multica
 make dev
 ```
 
-`make dev` auto-detects your environment (main checkout or worktree), creates the env file, installs dependencies, sets up the database, runs migrations, and starts all services.
+`make dev` is the only command you need. From a fresh clone it will:
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the full development workflow, worktree support, testing, and troubleshooting.
+1. Create `.env` from `.env.example` if it doesn't exist yet.
+2. Check that Node.js, pnpm, Go, and Docker are installed.
+3. Run `pnpm install`.
+4. Start the shared PostgreSQL container (`make db-up`) and create the `multica` database if missing.
+5. Run all database migrations.
+6. Start the backend (port `8080`) and frontend (port `3000`).
+
+Once it's running, open `http://localhost:3000`.
+
+**Signing in for the first time:** enter any email on the login page. Since `RESEND_API_KEY` is empty by default, the verification code is printed to the backend terminal/log instead of being emailed — copy it from there. If you'd rather not dig through logs every time, set a fixed code before starting: add `MULTICA_DEV_VERIFICATION_CODE=888888` to `.env`, then any email + code `888888` logs you in (this is ignored if `APP_ENV=production`, so it's safe to leave in a local-only `.env`).
+
+`make dev` is idempotent — re-running it after the first time just starts the existing setup, so it's also the right command for day-to-day "start working" on the main checkout.
+
+### Notes that prevent common setup issues
+
+- **Don't hand-edit `.env` values for `JWT_SECRET` or `DATABASE_URL` to empty.** The server now fails fast (exits immediately with an error) if either is unset, instead of falling back to an insecure default. The values pre-filled in `.env.example` already work for local dev — just `cp .env.example .env` and leave them as-is unless you have a reason to change them.
+- **Docker must be running** before `make dev`/`make setup`, otherwise the Postgres container can't start and setup fails at the DB step.
+- **Don't run `make dev` from inside a `git worktree` expecting it to share the main checkout's database.** Each worktree gets its own `.env.worktree`, database, and ports — `make dev` auto-detects this and generates them for you. See [CONTRIBUTING.md](CONTRIBUTING.md#worktree) for the isolation model and `make worktree-env` / `make stop-worktree` reference.
+- **Stopping with `make stop` does not stop Postgres.** It only stops the backend/frontend processes for the current checkout. Run `make db-down` separately if you want to stop the shared Postgres container (your data is preserved in the Docker volume).
+- If you see `Missing env file: .env`, you skipped step 1 manually — run `cp .env.example .env` (main checkout) or `make worktree-env` (worktree) and re-run `make dev`.
+
+### Stopping
+
+```bash
+make stop      # stop backend + frontend for the current checkout
+make db-down   # also stop the shared PostgreSQL container (data is preserved)
+```
+
+### Verifying your setup
+
+```bash
+make check
+```
+
+Runs TypeScript typecheck, TS unit tests, Go tests, and Playwright E2E tests. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full development workflow, worktree support, testing, and troubleshooting.

@@ -7,6 +7,7 @@ export interface WorkflowRun {
   current_step: number;
   status: WorkflowRunStatus;
   steps: WorkflowStepOutput[];
+  agent_ids: string[];
   retry_count: number;
   max_retries: number;
   last_error: string | null;

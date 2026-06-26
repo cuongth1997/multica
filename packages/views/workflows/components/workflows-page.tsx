@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { GitBranch, Play, Plus, CheckCircle2, Clock, AlertCircle, Loader2, ChevronDown, ChevronRight, BarChart2 } from "lucide-react";
+import { GitBranch, Play, Plus, CheckCircle2, Clock, AlertCircle, Loader2, ChevronRight, BarChart2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { workflowListOptions } from "@multica/core/workflows/queries";
 import { useCreateWorkflowRun } from "@multica/core/workflows/mutations";
@@ -36,7 +36,7 @@ const WF_AGENT_NAMES = [
   "WF: Test Case Designer",
 ] as const;
 
-const STEP_LABELS = [
+export const STEP_LABELS = [
   "Phân tích yêu cầu",
   "Kiểm tra đầy đủ",
   "Làm rõ & giả định",
@@ -44,7 +44,7 @@ const STEP_LABELS = [
   "Thiết kế test cases",
 ] as const;
 
-function statusBadge(status: WorkflowRunStatus) {
+export function statusBadge(status: WorkflowRunStatus) {
   switch (status) {
     case "running":
       return (
@@ -106,8 +106,9 @@ function StepProgress({ run }: { run: WorkflowRun }) {
 }
 
 function RunCard({ run }: { run: WorkflowRun }) {
-  const [expanded, setExpanded] = useState(false);
   const [showCoverage, setShowCoverage] = useState(false);
+  const navigation = useNavigation();
+  const paths = useWorkspacePaths();
 
   const canShowCoverage = run.status === "done" && analyzeISTQBCoverage(run) !== null;
 
@@ -116,13 +117,9 @@ function RunCard({ run }: { run: WorkflowRun }) {
       <div className="flex items-start justify-between gap-3">
         <button
           className="flex min-w-0 flex-1 items-start gap-2 text-left"
-          onClick={() => setExpanded((v) => !v)}
+          onClick={() => navigation.push(paths.workflowDetail(run.id))}
         >
-          {expanded ? (
-            <ChevronDown className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-          ) : (
-            <ChevronRight className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-          )}
+          <ChevronRight className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{run.requirement}</p>
             <p className="mt-0.5 text-xs text-muted-foreground">
@@ -155,28 +152,10 @@ function RunCard({ run }: { run: WorkflowRun }) {
         <StepProgress run={run} />
       </div>
 
-      {expanded && run.steps.length > 0 && (
-        <div className="mt-3 space-y-1.5 border-t pt-3">
-          {run.steps.map((step) => (
-            <div key={step.step} className="flex items-center gap-2 text-xs text-muted-foreground">
-              <CheckCircle2 className="size-3.5 shrink-0 text-green-500" />
-              <span className="font-medium text-foreground">
-                Bước {step.step}: {STEP_LABELS[step.step - 1]}
-              </span>
-            </div>
-          ))}
-          {run.status === "running" && (
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Loader2 className="size-3.5 shrink-0 animate-spin text-brand" />
-              <span>Bước {run.current_step}: {STEP_LABELS[run.current_step - 1]} đang xử lý…</span>
-            </div>
-          )}
-          {run.last_error && (
-            <p className="mt-1 rounded bg-destructive/10 px-2 py-1 text-xs text-destructive">
-              {run.last_error}
-            </p>
-          )}
-        </div>
+      {run.last_error && (
+        <p className="mt-2 line-clamp-2 rounded bg-destructive/10 px-2 py-1 text-xs text-destructive">
+          {run.last_error}
+        </p>
       )}
 
       {showCoverage && <CoverageHeatmap run={run} />}
