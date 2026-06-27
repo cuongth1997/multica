@@ -11,6 +11,7 @@ import { ApiError } from "@multica/core/api";
 import { Skeleton } from "@multica/ui/components/ui/skeleton";
 import { cn } from "@multica/ui/lib/utils";
 import type { WorkflowStepOutput } from "@multica/core/types";
+import { extractTestCases, mightRecoverTestCasesFromComments } from "@multica/core/workflows/export";
 import { AppLink } from "../../navigation";
 import { PageHeader } from "../../layout/page-header";
 import { ActorAvatar } from "../../common/actor-avatar";
@@ -154,7 +155,9 @@ export function WorkflowDetailPage({ runId }: WorkflowDetailPageProps) {
     );
   }
 
-  const canShowCoverage = run.status === "done" && analyzeISTQBCoverage(run) !== null;
+  const canShowCoverage =
+    run.status === "done" &&
+    (analyzeISTQBCoverage(run, extractTestCases(run)) !== null || mightRecoverTestCasesFromComments(run));
   const completedSteps = new Map(run.steps.map((s) => [s.step, s]));
 
   return (

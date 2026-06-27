@@ -24,6 +24,7 @@ import {
 } from "@multica/ui/components/ui/dialog";
 import { cn } from "@multica/ui/lib/utils";
 import type { WorkflowRun, WorkflowRunStatus, SimilarWorkflowRun } from "@multica/core/types";
+import { extractTestCases, mightRecoverTestCasesFromComments } from "@multica/core/workflows/export";
 import { CoverageHeatmap, analyzeISTQBCoverage } from "./coverage-heatmap";
 import { TestCaseExportMenu } from "./test-case-export-menu";
 
@@ -110,7 +111,9 @@ function RunCard({ run }: { run: WorkflowRun }) {
   const navigation = useNavigation();
   const paths = useWorkspacePaths();
 
-  const canShowCoverage = run.status === "done" && analyzeISTQBCoverage(run) !== null;
+  const canShowCoverage =
+    run.status === "done" &&
+    (analyzeISTQBCoverage(run, extractTestCases(run)) !== null || mightRecoverTestCasesFromComments(run));
 
   return (
     <div className="rounded-lg border bg-card p-4 transition-shadow hover:shadow-sm">

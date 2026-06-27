@@ -1,10 +1,15 @@
 "use client";
 
-import { useState } from "react";
-import { X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { X, Loader2 } from "lucide-react";
 import { cn } from "@multica/ui/lib/utils";
 import type { WorkflowRun, ISTQBMatrix, ISTQBCoverageRow, ISTQBTestRef } from "@multica/core/types";
-import { extractTestCases, type TestCase } from "@multica/core/workflows/export";
+import {
+  extractTestCases,
+  mightRecoverTestCasesFromComments,
+  resolveTestCasesForRun,
+  type TestCase,
+} from "@multica/core/workflows/export";
 
 // ─── Column definitions with ISTQB rationale ────────────────────────────────
 
@@ -108,8 +113,13 @@ function buildRow(featureId: string, featureName: string, testCases: TestCase[])
 }
 
 // ─── Public analysis function ────────────────────────────────────────────────
+//
+// Takes already-resolved `testCases` rather than deriving them itself, so
+// callers control how those are obtained — synchronously from step 5's data
+// for a fast/optimistic check, or via `resolveTestCasesForRun` (which can
+// recover from issue comments) once the user actually opens the heatmap.
 
-export function analyzeISTQBCoverage(run: WorkflowRun): ISTQBMatrix | null {
+export function analyzeISTQBCoverage(run: WorkflowRun, testCases: TestCase[]): ISTQBMatrix | null {
   if (run.status !== "done") return null;
 
   const step1 = run.steps.find((s) => s.step === 1);
@@ -117,7 +127,6 @@ export function analyzeISTQBCoverage(run: WorkflowRun): ISTQBMatrix | null {
 
   const d1 = step1.data as StepOneData;
 
-  const testCases = extractTestCases(run);
   if (testCases.length === 0) return null;
 
   const features: string[] = [];
@@ -418,8 +427,48 @@ function ComplianceBadge({ rate }: { rate: string }) {
 // ─── Main component ──────────────────────────────────────────────────────────
 
 export function CoverageHeatmap({ run }: { run: WorkflowRun }) {
-  const result = analyzeISTQBCoverage(run);
   const [selection, setSelection] = useState<SelectionState>(null);
+  // commentContents-less testCases — the fast path when step 5 already
+  // answered with structured data, no network round-trip needed.
+  const knownTestCases = extractTestCases(run);
+  const [recoveredTestCases, setRecoveredTestCases] = useState<TestCase[] | undefined>(undefined);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (knownTestCases.length > 0 || recoveredTestCases !== undefined || !mightRecoverTestCasesFromComments(run)) {
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    resolveTestCasesForRun(run)
+      .then((testCases) => {
+        if (!cancelled) setRecoveredTestCases(testCases);
+      })
+      .catch(() => {
+        if (!cancelled) setRecoveredTestCases([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // Re-run only when the run identity changes — `knownTestCases` is
+    // recomputed fresh every render and would otherwise retrigger the fetch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [run.id]);
+
+  const testCases = knownTestCases.length > 0 ? knownTestCases : (recoveredTestCases ?? []);
+  const result = analyzeISTQBCoverage(run, testCases);
+
+  if (loading && !result) {
+    return (
+      <div className="mt-3 flex items-center gap-1.5 border-t pt-3 text-xs text-muted-foreground">
+        <Loader2 className="size-3.5 animate-spin" />
+        Đang tải dữ liệu test case…
+      </div>
+    );
+  }
 
   if (!result) return null;
 

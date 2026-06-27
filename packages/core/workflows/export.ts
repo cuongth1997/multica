@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import { Document, HeadingLevel, Packer, Paragraph, TextRun } from "docx";
+import { api } from "../api";
 import type { WorkflowRun } from "../types";
 
 // ─── Shared test-case shape ──────────────────────────────────────────────────
@@ -103,9 +104,15 @@ function extractTestCasesFromCommentText(content: string): TestCase[] {
 
   const block = extractBalancedJSON(searchText) ?? searchText.trim();
   try {
-    const parsed = JSON.parse(block) as { test_cases?: unknown };
+    const parsed = JSON.parse(block) as { test_cases?: unknown; data?: { test_cases?: unknown } };
+    // Some agents post the comment as a bare `{"test_cases": [...]}` payload;
+    // others post the full step-output envelope `{step, status, data: {test_cases: [...]}}`
+    // (mirroring the orchestrator's own step schema) — check both shapes.
     if (Array.isArray(parsed.test_cases)) {
       return parsed.test_cases as TestCase[];
+    }
+    if (Array.isArray(parsed.data?.test_cases)) {
+      return parsed.data.test_cases as TestCase[];
     }
   } catch {
     // Not parseable JSON in this comment — caller tries the next one.
@@ -154,6 +161,32 @@ export function extractTestCases(run: WorkflowRun, commentContents: string[] = [
   }
 
   return testCases;
+}
+
+// True whenever it's worth fetching the issue's comments to look for a
+// structured `test_cases` payload the agent may have posted there instead of
+// answering the orchestrator directly (see `extractTestCasesFromCommentText`
+// above) — i.e. the run is done and linked to an issue, regardless of
+// whether step 5's own data already has something. Callers (export menu,
+// coverage heatmap) use this to decide whether to show their trigger
+// optimistically and resolve lazily on first use, rather than hiding it just
+// because `extractTestCases(run)` (with no comments) came back empty.
+export function mightRecoverTestCasesFromComments(run: WorkflowRun): boolean {
+  return run.status === "done" && !!run.issue_id;
+}
+
+// Fetches the issue's timeline and extracts test cases the same way
+// `extractTestCases` would, but for callers that don't already have the
+// issue's comments loaded (e.g. the Workflows page, which doesn't load issue
+// comments up front). Skips the network call entirely when step 5 already
+// answered with structured data.
+export async function resolveTestCasesForRun(run: WorkflowRun): Promise<TestCase[]> {
+  if (hasStructuredTestCases(run) || !run.issue_id) return extractTestCases(run);
+  const timeline = await api.listTimeline(run.issue_id);
+  const commentContents = timeline
+    .filter((entry): entry is typeof entry & { content: string } => entry.type === "comment" && !!entry.content)
+    .map((entry) => entry.content);
+  return extractTestCases(run, commentContents);
 }
 
 // ─── Excel export ─────────────────────────────────────────────────────────
